@@ -99,7 +99,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold2);border-co
 .dtop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:18px;flex-wrap:wrap}
 @media(max-width:900px){.adm{display:block}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.side .logo{padding:0 10px 0 4px;width:100%}.side .sb{width:auto;padding:9px 14px}.side .sbf{margin:0;width:100%}.mn{padding:18px 14px}}
 @media print{.side{display:none}}
-.tnote{margin-top:6px;padding:8px 12px;background:var(--blush);border-left:3px solid var(--gold);border-radius:8px;font-size:13px;color:var(--ink);white-space:pre-wrap}.tnote small{display:block;color:var(--mute);margin-top:2px}.tnx{width:100%;min-height:70px;margin-top:6px}
+.tnote{margin-top:6px;padding:8px 12px;background:var(--blush);border-left:3px solid var(--gold);border-radius:8px;font-size:13px;color:var(--ink);white-space:pre-wrap}.tnote small{display:block;color:var(--mute);margin-top:2px}.tph{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tph img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}.ph{position:relative}.ph b{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--rose);color:#fff;text-align:center;line-height:20px;font-size:14px;cursor:pointer}.phbtn{display:inline-block;cursor:pointer}
+.tnx{width:100%;min-height:70px;margin-top:6px}
 .flow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}.fl{display:inline-flex;align-items:center;gap:8px;background:var(--blush);color:var(--rose);border-radius:999px;padding:6px 12px 6px 6px;font-size:12px;font-weight:600}.fl b{width:20px;height:20px;border-radius:50%;background:var(--rose);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
 </style></head><body><div class="wrap" id="app"></div><div id="ov"></div><div id="toast"></div><div id="dg"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -135,7 +136,7 @@ function toRows(S){
     R.clients.push({id:c._u,name:c.name||'',partner:_s(c.partner),service:c.svc,event_date:_d(c.date),event_time:_s(c.time),venue:_s(c.venue),phone:_s(c.phone),email:_s(c.email),paket:_s(c.paket),contract_value:_n(c.kontrak),adds:c.adds||[],discs:c.disc||[],shared_note:_s(c.shared),fin_code:_s(f.kode),login_username:_s(c.u),extra:ex});
     if(_s(c.notes))R.client_private.push({client_id:c._u,internal_note:c.notes});
     (c.terms||[]).forEach((t,i)=>R.client_terms.push({id:_U(t),client_id:c._u,seq:i,label:t.n||'',amount:_n(t.amt),due_date:_d(t.due),paid:!!t.paid}));
-    (c.tl||[]).forEach((t,i)=>R.timeline_items.push({id:_U(t),client_id:c._u,seq:i,title:t.t||'',phase:_s(t.p),pic:_s(t.cat),due_date:_d(t.due),done:!!t.done,visible_to_client:t.vis!==false,note:_s(t.note),note_at:_d(t.na)}));
+    (c.tl||[]).forEach((t,i)=>R.timeline_items.push({id:_U(t),client_id:c._u,seq:i,title:t.t||'',phase:_s(t.p),pic:_s(t.cat),due_date:_d(t.due),done:!!t.done,visible_to_client:t.vis!==false,note:_s(t.note),note_at:_d(t.na),photos:Array.isArray(t.ph)?t.ph:[]}));
     (f.bills||[]).forEach((b,i)=>{
       const bid=_U(b);
       R.vendor_bills.push({id:bid,client_id:c._u,seq:i,vendor:b.n||'',category:_s(b.j),event:_s(b.ev),amount:_n(b.amt),bank:_s(b.bank),account_no:_s(b.norek),account_name:_s(b.an),bill_label:_s(b.waktu),extra:_rest(b,_BK)});
@@ -176,7 +177,7 @@ function fromRows(T){
     c.kontrak=(ex.nk||r.contract_value==null)?undefined:Number(r.contract_value);
     Object.assign(c,_rest(ex,['lid','nk','fin']));
     c.terms=sq(terms[r.id]).map(t=>({n:t.label,amt:Number(t.amount),due:t.due_date||'',paid:!!t.paid,_u:t.id}));
-    c.tl=sq(tls[r.id]).map(t=>{const o={t:t.title,due:t.due_date||'',done:!!t.done,vis:t.visible_to_client!==false,_u:t.id};if(t.phase!=null)o.p=t.phase;if(t.pic!=null)o.cat=t.pic;if(t.note)o.note=t.note;if(t.note_at)o.na=t.note_at;return o});
+    c.tl=sq(tls[r.id]).map(t=>{const o={t:t.title,due:t.due_date||'',done:!!t.done,vis:t.visible_to_client!==false,_u:t.id};if(t.phase!=null)o.p=t.phase;if(t.pic!=null)o.cat=t.pic;if(t.note)o.note=t.note;if(t.note_at)o.na=t.note_at;if(Array.isArray(t.photos)&&t.photos.length)o.ph=t.photos;return o});
     const base=(typeof mkfin==='function')?mkfin(c):{pays:[],adds:[],disc:[],incl:[],bills:[]};const fin=Object.assign({},base,ex.fin||{});fin.kode=r.fin_code||(ex.fin&&ex.fin.kode)||base.kode||'';
     fin.bills=sq(bills[r.id]).map(b=>{
       const ps=(pays[b.id]||[]).slice().sort((x,y)=>String(x.pay_date||'').localeCompare(String(y.pay_date||''))||ts(x)-ts(y));
@@ -389,7 +390,7 @@ g.tasks.forEach(t=>{const m=String(t.p).split('s/d').pop().match(/H-(\d+)\s*(bln
 if(c.tl.some(x=>x.t===t.t))return;c.tl.push({t:t.t,due:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,done:false,vis:true,p:t.p,cat:t.c});k++});
 c.gn=n;c.tl.sort((a,b)=>a.due.localeCompare(b.due));save();render();alert(k+' tugas ditambahkan.')}
 function gl(c,adm){const L=c.tl.map((x,i)=>[x,i]).filter(([x])=>adm||x.vis),n=L.length,dn=L.filter(([x])=>x.done).length,pc=n?Math.round(dn/n*100):0;let last=null;
-return `<div class="card"><h3>Checklist \u00b7 ${pc}%</h3><div class="bar"><i style="width:${pc}%"></i></div><p class="mute">${dn} dari ${n} tugas selesai${adm?'':' \u00b7 checklist hanya dapat diubah oleh admin'}</p>${L.map(([x,i])=>{const h=x.p&&x.p!==last?`<h3 style="margin:16px 0 4px;font-size:16px">${esc(x.p)}</h3>`:'';last=x.p;return h+`<div class="row"><div style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:auto;margin:3px 0 0" ${x.done?'checked':''} ${adm?`onchange="tg(${i},'tl','done')"`:'disabled'}><div>${x.done?`<s class="mute">${esc(x.t)}</s>`:esc(x.t)}<div class="mute">${x.cat?esc(x.cat)+' \u00b7 ':''}${fd(x.due)}</div>${adm&&V.nt===i?`<textarea id="ntx" class="tnx" placeholder="Tulis catatan, misalnya: fitting selesai, baju perlu dipermak...">${esc(x.note||'')}</textarea><div style="margin-top:6px"><button class="s" onclick="ntSave(${i})">Simpan catatan</button> <button class="s o" onclick="V.nt=null;render()">Batal</button></div>`:(x.note?`<div class="tnote">${esc(x.note)}<small>${x.na?fd(x.na):''}</small></div>`:'')}</div></div>${adm?`<div style="white-space:nowrap"><button class="s o" onclick="V.nt=${i};render();setTimeout(()=>{const e=$('#ntx');e&&e.focus()},50)">${x.note?'Ubah catatan':'Catatan'}</button> <button class="s o" onclick="mv(${i},-1)" title="Naik">\u2191</button> <button class="s o" onclick="mv(${i},1)" title="Turun">\u2193</button> <button class="s o" onclick="tg(${i},'tl','vis')">${x.vis?'Tampil':'Sembunyi'}</button> <button class="s o" onclick="rm('tl',${i})">Hapus</button></div>`:''}</div>`}).join('')||'<p class="mute">Belum ada tugas.</p>'}</div>`}
+return `<div class="card"><h3>Checklist \u00b7 ${pc}%</h3><div class="bar"><i style="width:${pc}%"></i></div><p class="mute">${dn} dari ${n} tugas selesai${adm?'':' \u00b7 checklist hanya dapat diubah oleh admin'}</p>${L.map(([x,i])=>{const h=x.p&&x.p!==last?`<h3 style="margin:16px 0 4px;font-size:16px">${esc(x.p)}</h3>`:'';last=x.p;return h+`<div class="row"><div style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:auto;margin:3px 0 0" ${x.done?'checked':''} ${adm?`onchange="tg(${i},'tl','done')"`:'disabled'}><div>${x.done?`<s class="mute">${esc(x.t)}</s>`:esc(x.t)}<div class="mute">${x.cat?esc(x.cat)+' \u00b7 ':''}${fd(x.due)}</div>${adm&&V.nt===i?`<textarea id="ntx" class="tnx" placeholder="Tulis catatan, misalnya: fitting selesai, baju perlu dipermak...">${esc(V.ntd!=null?V.ntd:(x.note||''))}</textarea>${(x.ph||[]).length?`<div class="tph">${x.ph.map((u,k)=>`<span class="ph"><img src="${esc(u)}"><b onclick="phDel(${i},${k})">\u00d7</b></span>`).join('')}</div>`:''}<div style="margin-top:6px"><label class="s o phbtn">${V.phb?'Mengunggah\u2026':'+ Foto'}<input type="file" id="ntf" accept="image/*" multiple style="display:none" onchange="phAdd(${i})"></label> <button class="s" onclick="ntSave(${i})">Simpan</button> <button class="s o" onclick="V.nt=null;V.ntd=null;render()">Batal</button></div>`:((x.note?`<div class="tnote">${esc(x.note)}<small>${x.na?fd(x.na):''}</small></div>`:'')+((x.ph||[]).length?`<div class="tph">${x.ph.map(u=>`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy"></a>`).join('')}</div>`:''))}</div></div>${adm?`<div style="white-space:nowrap"><button class="s o" onclick="V.nt=${i};V.ntd=null;render();setTimeout(()=>{const e=$('#ntx');e&&e.focus()},50)">${x.note||(x.ph||[]).length?'Ubah catatan':'Catatan & foto'}</button> <button class="s o" onclick="mv(${i},-1)" title="Naik">\u2191</button> <button class="s o" onclick="mv(${i},1)" title="Turun">\u2193</button> <button class="s o" onclick="tg(${i},'tl','vis')">${x.vis?'Tampil':'Sembunyi'}</button> <button class="s o" onclick="rm('tl',${i})">Hapus</button></div>`:''}</div>`}).join('')||'<p class="mute">Belum ada tugas.</p>'}</div>`}
 function gh(c){const n=c.gn,g=n&&GD[n];if(!g)return '';const m=g.meta;return `<div class="card"><h3>Alur kerja \u00b7 Dealing H-${n} Bulan</h3><p class="mute">${esc(m['Karakter']||'')}</p><div class="flow">${['Estimasi budget','Invoice','Down payment','Booking vendor','Kegiatan persiapan','Pelunasan','Hari H'].map((f,i)=>`<span class="fl"><b>${i+1}</b>${f}</span>`).join('')}</div>${['Fokus utama','Risiko & solusi','Catatan'].map(k=>m[k]?`<div class="kv"><span>${k}</span><span style="text-align:right;max-width:65%">${esc(m[k])}</span></div>`:'').join('')}</div>`}
 function tlA(c){const dm=Math.min(12,Math.max(1,Math.round((new Date(c.date+'T00:00:00')-new Date())/864e5/30.4)));
 return `<div class="card priv"><h3>Panduan timeline \ud83d\udd12</h3><p class="mute">Pilih skenario sesuai sisa waktu dari dealing ke hari H. Alurnya 7 tahap, dari estimasi budget sampai hari H. Checklist hanya dapat diubah oleh admin.</p><select id="gn">${[12,11,10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}" ${n===(c.gn||dm)?'selected':''}>Dealing H-${n} Bulan</option>`).join('')}</select><button onclick="applyG()">Terapkan panduan ke client ini</button></div>${gh(c)}${gl(c,1)}<div class="card"><h3>Tambah tugas khusus</h3><input id="tt" placeholder="Tugas baru"><label class="mute">Masuk ke tahap</label><select id="ts" onchange="tposFill()"><option value="0">Tanpa tahap (paling bawah)</option>${STG.map((x,i)=>`<option value="${i+1}">${esc(x)}</option>`).join('')}</select><label class="mute">Posisi dalam tahap</label><select id="tpo"></select><label class="mute">Tanggal (boleh dikosongkan)</label><input id="td" type="date"><button onclick="addT()">Tambah</button></div>`}
@@ -397,8 +398,16 @@ function tposFill(){const c=C(V.cid),n=+$('#ts').value,o=$('#tpo');if(!o)return;
 const L=c.tl.map((x,i)=>[x,i]).filter(([x])=>parseInt(x.p)===n);let a=c.tl.findIndex(x=>parseInt(x.p)>n);if(a<0)a=c.tl.length;
 const bw=L.length?L[L.length-1][1]+1:a,ta=L.length?L[0][1]:a;
 o.innerHTML=`<option value="${ta}">Paling atas</option>`+L.map(([x,i])=>`<option value="${i+1}">Setelah: ${esc(x.t.length>50?x.t.slice(0,50)+'…':x.t)}</option>`).join('').replace(new RegExp(`<option value="${bw}">[^<]*</option>$`),'')+`<option value="${bw}" selected>Paling bawah</option>`}
-function ntSave(i){const c=C(V.cid),x=c.tl[i],v=($('#ntx').value||'').trim();if((x.note||'')!==v){if(v){x.note=v;x.na=lt()}else{delete x.note;delete x.na}}V.nt=null;save();render()}
-function mv(i,d){V.nt=null;const c=C(V.cid),j=i+d;if(j<0||j>=c.tl.length)return;const a=c.tl[i],b=c.tl[j];c.tl[i]=b;c.tl[j]=a;if(b.p!==a.p){if(b.p)a.p=b.p;else delete a.p}save();render()}
+function ntSave(i){V.ntd=null;const c=C(V.cid),x=c.tl[i],v=($('#ntx').value||'').trim();if((x.note||'')!==v){if(v){x.note=v;x.na=lt()}else{delete x.note;delete x.na}}V.nt=null;save();render()}
+async function shrinkImg(f){try{const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1600/Math.max(b.width,b.height)),cv=document.createElement('canvas');cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));return bl&&bl.size<f.size?bl:f}catch(e){return f}}
+async function phAdd(i){const c=C(V.cid),x=c.tl[i],fs=[...$('#ntf').files];if(!fs.length)return;V.ntd=($('#ntx')||{}).value||'';V.phb=1;render();
+ try{const {data:{user}}=await sb.auth.getUser();for(const f of fs){const bl=await shrinkImg(f),path='tl/'+user.id.slice(0,8)+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
+  const u=await sb.storage.from('Docs').upload(path,bl,{contentType:bl.type||'image/jpeg'});if(u.error)throw new Error(u.error.message);
+  const g=await sb.storage.from('Docs').createSignedUrl(path,315360000);if(g.error)throw new Error(g.error.message);(x.ph=x.ph||[]).push(g.data.signedUrl)}}
+ catch(e){alert('Gagal unggah foto: '+(e.message||e))}
+ V.phb=0;save();render()}
+function phDel(i,k){const x=C(V.cid).tl[i];V.ntd=($('#ntx')||{}).value||'';cf('Hapus foto ini?',()=>{x.ph.splice(k,1);if(!x.ph.length)delete x.ph;save();render()},()=>render(),'Ya, hapus')}
+function mv(i,d){V.nt=null;V.ntd=null;const c=C(V.cid),j=i+d;if(j<0||j>=c.tl.length)return;const a=c.tl[i],b=c.tl[j];c.tl[i]=b;c.tl[j]=a;if(b.p!==a.p){if(b.p)a.p=b.p;else delete a.p}save();render()}
 function tlC(c){return gh(c)+gl(c,0)}
 const lt=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
 const ci=i=>S.inv.find(x=>x.id==i);
@@ -662,7 +671,9 @@ function rpLine(r){const o=r.old_row||{},n=r.new_row||{},t=r.tbl,a=r.action,x=a=
   if(ch('done'))return{cat:'Timeline',text:nm+(n.done?' ditandai selesai':' dibuka kembali'),cl:vis};
   if(ch('due_date'))return{cat:'Timeline',text:'Jadwal '+nm+' diubah'+(o.due_date?' dari '+rpDShort(o.due_date):'')+' ke '+rpDShort(n.due_date),cl:vis};
   if(ch('title'))return{cat:'Timeline',text:'Nama tugas diubah dari "'+(o.title||'')+'" menjadi "'+(n.title||'')+'"',cl:vis};
-  if(ch('note'))return{cat:'Timeline',text:n.note?'Catatan pada '+nm+': '+n.note:'Catatan pada '+nm+' dihapus',cl:vis};
+  {const op=Array.isArray(o.photos)?o.photos:[],np=Array.isArray(n.photos)?n.photos:[],pc=np.filter(u=>!op.includes(u));
+   if(ch('note')||pc.length){let tx;if(ch('note'))tx=n.note?'Catatan pada '+nm+': '+n.note:'Catatan pada '+nm+' dihapus';else tx='Foto ditambahkan pada '+nm;
+    if(ch('note')&&pc.length)tx+=' (+ '+pc.length+' foto)';return{cat:'Timeline',text:tx,cl:vis,imgs:pc}}}
   if(ch('visible_to_client'))return{cat:'Timeline',text:nm+(n.visible_to_client?' ditampilkan ke client':' disembunyikan dari client'),cl:false};
   return null}
  if(t==='client_terms'){const nm=(x.label||'Termin')+' '+R(x.amount);
@@ -715,7 +726,7 @@ const RP_CAT=['Timeline','Pembayaran','Vendor','Dokumen & moodboard','Data clien
 function rpBuild(rows,mode){const by={};
  rows.forEach(r=>{const l=rpLine(r);if(!l)return;if(mode==='client'&&!l.cl)return;if(!r.client_id)return;
   const c=rpCli(r.client_id);if(!c)return;
-  (by[r.client_id]=by[r.client_id]||{c,items:[]}).items.push({at:r.changed_at,day:rpDay(r.changed_at),time:rpTime(r.changed_at),who:rpWho(r.actor_email),cat:l.cat,text:l.text})});
+  (by[r.client_id]=by[r.client_id]||{c,items:[]}).items.push({at:r.changed_at,day:rpDay(r.changed_at),time:rpTime(r.changed_at),who:rpWho(r.actor_email),cat:l.cat,text:l.text,imgs:l.imgs||[]})});
  return Object.values(by).sort((a,b)=>a.c.name.localeCompare(b.c.name))}
 async function repLoad(){const R=V.rep;R.loading=true;R.err='';render();
  const[f,t]=rpRange(R.per,R.from,R.to);
@@ -741,10 +752,11 @@ function repHtml(){const R=V.rep,[f,t]=rpRange(R.per,R.from,R.to),groups=rpBuild
  else{b+=`<p><b>${total}</b> perubahan pada <b>${groups.length}</b> client.</p>`;
   groups.forEach(g=>{b+=`<div class="card"><h3>${esc(g.c.name)}</h3>`;
    RP_CAT.forEach(cat=>{const it=g.items.filter(i=>i.cat===cat);if(!it.length)return;
-    b+=`<div class="rpcat">${cat}</div>`+it.map(i=>`<div class="row"><div>${esc(i.text)}</div><div class="mute" style="text-align:right;white-space:nowrap">${rpDShort(i.day)} · ${i.time}<br>${esc(i.who)}</div></div>`).join('')});
+    b+=`<div class="rpcat">${cat}</div>`+it.map(i=>`<div class="row"><div>${esc(i.text)}${i.imgs.length?`<div class="tph">${i.imgs.map(u=>`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy"></a>`).join('')}</div>`:''}</div><div class="mute" style="text-align:right;white-space:nowrap">${rpDShort(i.day)} · ${i.time}<br>${esc(i.who)}</div></div>`).join('')});
    b+='</div>'})}
  b+=`<div class="noprint navb"><button class="o" onclick="repClose()">← Tutup</button><button onclick="repPdf()" ${R.loading||!total?'disabled':''}>Unduh PDF</button></div>`;
  return b}
+async function rpImg(u){try{const r=await fetch(u);if(!r.ok)return null;const b=await createImageBitmap(await r.blob()),k=Math.min(1,700/Math.max(b.width,b.height)),cv=document.createElement('canvas');cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(b,0,0,cv.width,cv.height);return{d:cv.toDataURL('image/jpeg',.8),w:cv.width,h:cv.height}}catch(e){return null}}
 async function repPdf(){if(!window.jspdf)return alert('Pustaka PDF belum termuat. Muat ulang halaman.');
  const R=V.rep,[f,t]=rpRange(R.per,R.from,R.to),groups=rpBuild(R.rows||[],R.mode);
  const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=210,H=297,M=15,CW=W-2*M;
@@ -760,14 +772,17 @@ async function repPdf(){if(!window.jspdf)return alert('Pustaka PDF belum termuat
  d.text('Dibuat '+rpDLong(lt()),M+7,y+31.5);y+=42;
  const total=groups.reduce((a,g)=>a+g.items.length,0);
  d.setFont('helvetica','bold');d.setFontSize(10);tc(INK);d.text(total+' perubahan pada '+groups.length+' client',M,y+3);y+=9;
- groups.forEach(g=>{need(24);d.setFont('times','normal');d.setFontSize(15);tc(DK);d.text(g.c.name,M,y+5);y+=8;dcl(LN);d.setLineWidth(.3);d.line(M,y,M+CW,y);y+=3;
-  RP_CAT.forEach(cat=>{const it=g.items.filter(i=>i.cat===cat);if(!it.length)return;need(14);
+ for(const g of groups){need(24);d.setFont('times','normal');d.setFontSize(15);tc(DK);d.text(g.c.name,M,y+5);y+=8;dcl(LN);d.setLineWidth(.3);d.line(M,y,M+CW,y);y+=3;
+  for(const cat of RP_CAT){const it=g.items.filter(i=>i.cat===cat);if(!it.length)continue;need(14);
    d.setFont('helvetica','bold');d.setFontSize(8);tc(GOLD);d.text(cat.toUpperCase(),M,y+3.5);y+=6;
-   it.forEach(i=>{const ls=wr(i.text,CW-52,'normal',9);const h=Math.max(ls.length*4.2,4.2)+2.6;need(h);
+   for(const i of it){const ls=wr(i.text,CW-52,'normal',9);const h=Math.max(ls.length*4.2,4.2)+2.6;need(h);
     d.setFont('helvetica','normal');d.setFontSize(8);tc(MUT);d.text(rpDShort(i.day)+' · '+i.time,M,y+3.4);
     d.setFontSize(9);tc(INK);ls.forEach((l,k)=>d.text(l,M+30,y+3.4+k*4.2));
     if(R.mode!=='client'){d.setFontSize(8);tc(MUT);d.text(i.who,M+CW,y+3.4,{align:'right'})}
-    y+=h;dcl(LN);d.setLineWidth(.15);d.line(M,y-1,M+CW,y-1)});y+=3});y+=4});
+    y+=h-1.6;
+    if(i.imgs&&i.imgs.length){const ims=[];for(const u of i.imgs.slice(0,8)){const o=await rpImg(u);if(o)ims.push(o)}
+     if(ims.length){const IH=30;let x=M+30;need(IH+3);for(const o of ims){const w=Math.min(IH*o.w/o.h,CW-30);if(x+w>M+CW+.1){x=M+30;y+=IH+2;need(IH+3)}try{d.addImage(o.d,'JPEG',x,y+1,w,IH)}catch(e){}x+=w+3}y+=IH+3}}
+    y+=1.6;dcl(LN);d.setLineWidth(.15);d.line(M,y-1,M+CW,y-1)}y+=3}y+=4}
  foot();await savePdf(d,'Laporan-Perubahan-'+f+(f===t?'':'_sd_'+t)+'.pdf')}
 
 
