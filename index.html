@@ -314,7 +314,7 @@ function detail(c){const T=V.tab,tabs=tabsFor(c);
  if(T==='Timeline')b=`<div class="card"><h3>Timeline · ${prog(c)}%</h3><div class="bar"><i style="width:${prog(c)}%"></i></div>${c.tl.map((x,i)=>`<div class="row"><div>${x.done?'✓ ':''}${esc(x.t)}<div class="mute">${fd(x.due)}</div></div><div><button class="s o" onclick="tg(${i},'tl','done')">${x.done?'Buka':'Selesai'}</button> <button class="s o" onclick="tg(${i},'tl','vis')">${x.vis?'Tampil':'Sembunyi'}</button> <button class="s o" onclick="rm('tl',${i})">Hapus</button></div></div>`).join('')}
  <button class="o" onclick="tpl()" style="margin-top:10px">Isi template H-12 s/d H-1 bulan</button><input id="tt" placeholder="Tugas baru" style="margin-top:10px"><input id="td" type="date"><button onclick="addT()">Tambah</button></div>`;
  if(T==='RAB Internal')b=`<div class="card priv"><h3>RAB internal 🔒</h3><p class="mute">Tidak pernah ditampilkan ke client.</p>${c.rab.map(r=>`<div class="row"><div>${esc(r.v)}<div class="mute">${esc(r.cat)} · DP vendor ${rp(r.paid)}</div></div><div>${rp(r.modal)}</div></div>`).join('')}<div class="row"><b>Estimasi laba kotor</b><b>${rp(tot(c)-c.rab.reduce((a,r)=>a+r.modal,0))}</b></div></div>`;
- if(T==='Laporan')b=plEd(c);if(T==='Keuangan')b=fin(c);if(T==='RAB')b=rab(c,1);if(T==='Timeline')b=tlA(c);if(T==='Data')b=dataF(c);if(T==='Pembayaran')b=payView(c,1);if(T==='Dokumen')b=dk(c,1);if(T==='Moodboard')b=mb(c);
+ if(T==='Laporan')b=plEd(c);if(T==='Keuangan')b=fin(c);if(T==='RAB')b=rab(c,1);if(T==='Timeline')b=tlA(c);if(T==='Data')b=dataF(c)+accCard(c);if(T==='Pembayaran')b=payView(c,1);if(T==='Dokumen')b=dk(c,1);if(T==='Moodboard')b=mb(c);
  if(T==='Catatan')b=`<div class="card priv"><h3>Catatan internal 🔒</h3><textarea rows=4 onchange="C(${c.id}).notes=this.value;save()">${esc(c.notes)}</textarea></div><div class="card"><h3>Catatan bersama</h3><textarea rows=3 onchange="C(${c.id}).shared=this.value;save()">${esc(c.shared)}</textarea></div>`;
  return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="o s" onclick="go('Dashboard',null);V.cid=null;render()">← Dashboard</button><button class="s" onclick="repOpen(${c.id})">Update laporan</button></div><h2 style="margin:10px 0">${esc(c.name)}</h2><div class="nav">${tabs.map(x=>`<button class="${x===T?'on':''}" onclick="go('${x}')">${x}</button>`).join('')}</div>${b}${(()=>{const i=tabs.indexOf(T);return nav(i>0?`go('${tabs[i-1]}')`:`V.cid=null;go('Dashboard')`,i<tabs.length-1?`go('${tabs[i+1]}')`:`V.cid=null;go('Dashboard')`)})()}`}
 function addT(){const c=C(V.cid);if(!$('#tt').value)return;c.tl.push({t:$('#tt').value,due:$('#td').value||c.date,done:false,vis:true});c.tl.sort((a,b)=>a.due.localeCompare(b.due));save();render()}
@@ -759,6 +759,39 @@ async function repPdf(){if(!window.jspdf)return alert('Pustaka PDF belum termuat
     if(R.mode!=='client'){d.setFontSize(8);tc(MUT);d.text(i.who,M+CW,y+3.4,{align:'right'})}
     y+=h;dcl(LN);d.setLineWidth(.15);d.line(M,y-1,M+CW,y-1)});y+=3});y+=4});
  foot();await savePdf(d,'Laporan-Perubahan-'+f+(f===t?'':'_sd_'+t)+'.pdf')}
+
+
+/* ===== Akun login client (dibuat admin lewat Edge Function) ===== */
+async function accCall(action,c,x){const {data,error}=await sb.functions.invoke('swift-responder',{body:Object.assign({action,client_id:c._u},x||{})});
+ if(error){let m=error.message||'Gagal';try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}return{error:m}}
+ return data||{}}
+async function accLoad(c){const r=await accCall('status',c);V.acc=Object.assign({cid:c.id},r.error?{err:r.error}:r);render()}
+function accPw(){const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let p='';const u=new Uint32Array(10);(window.crypto||{getRandomValues:x=>x.forEach((_,i)=>x[i]=Math.random()*4e9)}).getRandomValues(u);u.forEach(n=>p+=a[n%a.length]);const e=$('#acp');if(e)e.value=p}
+async function accDo(act){const c=C(V.cid);if(!c)return;const em=($('#ace')||{}).value||'',pw=($('#acp')||{}).value||'';
+ const go2=async()=>{V.acc=Object.assign({},V.acc,{busy:1,em,pw,msg:''});render();const r=await accCall(act,c,{email:em,password:pw});
+  if(r.error){V.acc=Object.assign({},V.acc,{busy:0,msg:r.error,ok:0});render();return}
+  V.acc={cid:c.id,loading:1};if(act==='create'||act==='setpw')V.accShare={cid:c.id,email:em||(V.acc&&V.acc.email)||'',pw};
+  await accLoad(c);V.acc.msg=act==='create'?'Akun berhasil dibuat.':act==='setpw'?'Password diubah.':act==='disable'?'Akun dinonaktifkan.':'Akun diaktifkan.';V.acc.ok=1;render()};
+ if(act==='disable')return cf('Nonaktifkan akun login client ini? Client tidak bisa masuk sampai diaktifkan lagi.',go2,null,'Ya, nonaktifkan');
+ go2()}
+function accCopy(){const c=C(V.cid),x=V.accShare;if(!x)return;const t=`Halo ${c.name}, berikut akses portal wedding Anda:\n\nLink: https://portal.megrashywedding.com\nEmail: ${x.email}\nPassword: ${x.pw}\n\nSilakan masuk dan cek timeline, pembayaran, dan laporan persiapan Anda. Terima kasih \u{1F90D}\nMegrashy Wedding Planner`;
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>alert('Pesan disalin. Tinggal tempel di WhatsApp.'),()=>prompt('Salin pesan ini:',t));else prompt('Salin pesan ini:',t)}
+function accCard(c){if(V.role!=='admin')return '';
+ if(!V.acc||V.acc.cid!==c.id){V.acc={cid:c.id,loading:1};accLoad(c)}
+ const a=V.acc,sh=V.accShare&&V.accShare.cid===c.id?V.accShare:null;
+ let b=`<div class="card"><h3>Akun login client</h3>`;
+ if(a.loading)return b+'<p class="mute">Memeriksa…</p></div>';
+ if(a.err)return b+`<p style="color:var(--late)">${esc(a.err)}</p><p class="mute">Fungsi akun belum dipasang di Supabase, atau sedang bermasalah.</p></div>`;
+ if(a.exists){b+=`<p>Email: <b>${esc(a.email)}</b> <span class="tag ${a.active?'ok':'late'}">${a.active?'Aktif':'Nonaktif'}</span></p>
+ <label class="mute">Password baru</label><div style="display:flex;gap:6px"><input id="acp" type="text" value="${esc(a.pw||'')}" placeholder="Minimal 8 karakter" autocomplete="off"><button class="o s" style="margin:4px 0 10px" onclick="accPw()">Buat otomatis</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="accDo('setpw')" ${a.busy?'disabled':''}>Ubah password</button><button class="o" onclick="accDo('${a.active?'disable':'enable'}')">${a.active?'Nonaktifkan akun':'Aktifkan akun'}</button></div>`}
+ else b+=`<p class="mute">Client belum punya akun. Isi email dan password, lalu tekan Buat akun. Client bisa langsung masuk di portal.</p>
+ <label class="mute">Email client</label><input id="ace" type="email" value="${esc(a.em||c.email||'')}" placeholder="nama@email.com" autocomplete="off">
+ <label class="mute">Password</label><div style="display:flex;gap:6px"><input id="acp" type="text" value="${esc(a.pw||'')}" placeholder="Minimal 8 karakter" autocomplete="off"><button class="o s" style="margin:4px 0 10px" onclick="accPw()">Buat otomatis</button></div>
+ <button onclick="accDo('create')" ${a.busy?'disabled':''}>Buat akun</button>`;
+ if(a.msg)b+=`<p style="color:${a.ok?'var(--ok)':'var(--late)'};margin:10px 0 0">${esc(a.msg)}</p>`;
+ if(sh)b+=`<div class="pc" style="margin-top:12px"><b>Siap dikirim ke client</b><p class="mute" style="margin:4px 0 8px">Email: ${esc(sh.email)} \u00b7 Password: ${esc(sh.pw)}</p><button onclick="accCopy()">Salin pesan WhatsApp</button><p class="mute" style="margin:8px 0 0">Password ini hanya tampil sekarang. Setelah halaman dimuat ulang tidak bisa dilihat lagi.</p></div>`;
+ return b+'</div>'}
 
 async function savePdf(d,name){try{await expSave(d.output('blob'),name)}catch(e){alert('PDF gagal dibuat: '+(e&&e.message||'coba lagi'))}}
 async function pdfInv(v){if(!window.jspdf)return alert('Pustaka PDF belum termuat. Muat ulang halaman.');const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),c=invC(v),W=210,M=18,t=(s,x,y,o)=>d.text(s,x,y,o);let y=pdfHead(d,'INVOICE');
