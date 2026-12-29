@@ -1023,13 +1023,15 @@ function asCtx(text){const tx=String(text).toLowerCase(),L=['DAFTAR CLIENT (id |
  const hit=S.clients.filter(c=>AS_NAMA(c.name).some(w=>tx.includes(w)));
  hit.forEach(c=>{L.push(`\n== ${c._u} ${c.name} ==`,'TUGAS (no | judul | tanggal | status):');
   (c.tl||[]).forEach((t,i)=>L.push(`${i} | ${t.t} | ${t.due||'-'} | ${t.done?'selesai':'belum'}`));
-  L.push('TERMIN (no | nama | nominal | jatuh tempo | status):');(c.terms||[]).forEach((t,i)=>L.push(`${i} | ${t.n} | ${t.amt} | ${t.due||'-'} | ${t.paid?'lunas':'belum'}`))});
+  L.push('TERMIN (no | nama | nominal | jatuh tempo | status):');(c.terms||[]).forEach((t,i)=>L.push(`${i} | ${t.n} | ${t.amt} | ${t.due||'-'} | ${t.paid?'lunas':'belum'}`));L.push('TAGIHAN VENDOR (no | vendor | jenis | total | sudah dibayar):');((c.fin&&c.fin.bills)||[]).forEach((b,i)=>L.push(`${i} | ${b.n} | ${b.j||'-'} | ${b.amt} | ${bpd(b)}`))});
  return L.join('\n')}
 function asDesc(a){const c=S.clients.find(x=>x._u===a.client_id);if(!c)return null;const nm=`<b>${esc(c.name)}</b>`;
  if(a.jenis==='tugas_ubah'){const t=(c.tl||[])[a.tugas];if(!t)return null;const p=[];if(typeof a.selesai==='boolean')p.push(a.selesai?'tandai <b>selesai</b>':'tandai <b>belum selesai</b>');if(a.tanggal)p.push(`tanggal <s>${t.due?fd(t.due):'-'}</s> \u2192 <b>${fd(a.tanggal)}</b>`);if(a.catatan)p.push(`tambah catatan: \u201c${esc(a.catatan)}\u201d`);if(!p.length)return null;return `${nm}: tugas \u201c${esc(t.t)}\u201d \u2014 ${p.join('; ')}`}
  if(a.jenis==='tugas_baru'){if(!a.judul||!a.tanggal)return null;return `${nm}: <b>tugas baru</b> \u201c${esc(a.judul)}\u201d tanggal ${fd(a.tanggal)}${a.tahap&&STG[a.tahap-1]?' (tahap '+esc(STG[a.tahap-1])+')':''}`}
  if(a.jenis==='termin_bayar'){const t=(c.terms||[])[a.termin];if(!t||typeof a.lunas!=='boolean')return null;return `${nm}: termin \u201c${esc(t.n)}\u201d (${rp(t.amt)}) \u2192 <b>${a.lunas?'lunas':'belum lunas'}</b>`}
  if(a.jenis==='termin_tanggal'){const t=(c.terms||[])[a.termin];if(!t||!a.tanggal)return null;return `${nm}: jatuh tempo termin \u201c${esc(t.n)}\u201d <s>${t.due?fd(t.due):'-'}</s> \u2192 <b>${fd(a.tanggal)}</b>`}
+ if(a.jenis==='tagihan_baru'){const m=+a.jumlah;if(!a.vendor||!(m>0))return null;const dp=+a.dp>0?+a.dp:0;return `${nm}: <b>tagihan vendor baru</b> \u201c${esc(a.vendor)}\u201d${a.jenis_vendor?' ('+esc(a.jenis_vendor)+')':''} total <b>${rp(m)}</b>${dp?`, DP sudah dibayar <b>${rp(dp)}</b>`:''}`}
+ if(a.jenis==='tagihan_bayar'){const b=((c.fin&&c.fin.bills)||[])[a.tagihan],m=+a.jumlah;if(!b||!(m>0))return null;return `${nm}: tagihan \u201c${esc(b.n)}\u201d \u2014 catat pembayaran <b>${esc(a.jenis_bayar||'Pembayaran')}</b> ${rp(m)} (sudah dibayar ${rp(bpd(b))} dari ${rp(b.amt)})`}
  return null}
 async function asRun(){const A=V.as||(V.as={});const tx=(A.text||'').trim();if(!tx){A.err='Isi dulu kalimatnya (ketik, atau tekan ikon mikrofon di keyboard).';render();return}
  A.busy=1;A.err='';A.res=null;render();
@@ -1046,6 +1048,8 @@ function asApply(){const A=V.as;if(!A||!A.res)return;let n=0;
   if(a.jenis==='tugas_ubah'){const t=c.tl[a.tugas];if(!t)return;if(typeof a.selesai==='boolean')t.done=a.selesai;if(a.tanggal)t.due=a.tanggal;if(a.catatan){t.note=(t.note?t.note+'\n':'')+a.catatan;t.na=lt()}n++}
   else if(a.jenis==='tugas_baru'){const it={t:a.judul,due:a.tanggal,done:false,vis:true};if(a.tahap&&STG[a.tahap-1])it.p=STG[a.tahap-1];let pos=c.tl.length;if(it.p){for(let i=c.tl.length-1;i>=0;i--)if(c.tl[i].p===it.p){pos=i+1;break}}c.tl.splice(pos,0,it);n++}
   else if(a.jenis==='termin_bayar'){c.terms[a.termin].paid=a.lunas;n++}
+  else if(a.jenis==='tagihan_baru'){if(!c.fin)c.fin={bills:[]};if(!c.fin.bills)c.fin.bills=[];const b={n:a.vendor,j:a.jenis_vendor||'',waktu:now(),amt:+a.jumlah,paid:0,hist:[]};if(+a.dp>0)b.hist.push({jenis:'DP',date:lt(),amt:+a.dp,note:''});bsync(b);c.fin.bills.push(b);n++}
+  else if(a.jenis==='tagihan_bayar'){const b=c.fin.bills[a.tagihan];if(!b)return;bhist(b).push({jenis:a.jenis_bayar||'Pembayaran',date:lt(),amt:+a.jumlah,note:''});bsync(b);n++}
   else if(a.jenis==='termin_tanggal'){c.terms[a.termin].due=a.tanggal;n++}});
  V.as={text:'',done:n};save();render();alert(n+' perubahan disimpan.')}
 function asUI(){const A=V.as||(V.as={}),R=A.res;
