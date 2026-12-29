@@ -111,6 +111,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold2);border-co
 .fmbox{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.fmbox h4{font-family:'Cormorant Garamond',serif;font-size:20px;margin:18px 0 4px;color:var(--rose)}.fmrow{display:flex;gap:6px;align-items:center;margin:4px 0}.fmrow input,.fmrow select{margin:0;min-width:0;flex:1;width:auto}.fmlbl{flex:1.1;font-size:13px;min-width:0}.fmrd{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:#fff}.fmrdh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.fmrdh .s{padding:4px 10px}
 @media(max-width:700px){.fmrow{flex-wrap:wrap}.fmrow>*{flex:1 1 45%}.fmrow>.s{flex:0 0 auto}}
 .tdt{width:auto;display:inline-block;margin:4px 6px 0 0;padding:4px 8px;font-size:13px;border-radius:10px}
+#svpill{position:fixed;right:14px;bottom:14px;z-index:9999;padding:9px 14px;border-radius:14px;font-size:13px;font-weight:600;max-width:min(420px,calc(100vw - 28px));box-shadow:0 6px 20px rgba(0,0,0,.18);transition:opacity .6s;display:none}#svpill.ok{background:#e7f3ea;color:#1f6b3a}#svpill.wait{background:#fff4d6;color:#8a6200}#svpill.bad{background:#b3261e;color:#fff;font-size:14px}
 </style></head><body><div class="wrap" id="app"></div><div id="ov"></div><div id="toast"></div><div id="dg"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -244,11 +245,15 @@ const SB_URL='https://jswlfsewjqajntqgnhdd.supabase.co',SB_KEY='sb_publishable_y
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 let S={clients:[],inv:[],n:1,set:{name:'',addr:'',bank:''}};
 let sync='Belum masuk',SBROLE=null,SNAP=null,SBUSY=false,SDIRTY=false,STMR=null,LASTH=null,POLL=null;
-const setSync=t=>{sync=t;const e=$('#sync');if(e)e.textContent=t};
+let SERR='';
+const setSync=t=>{sync=t;const e=$('#sync');if(e)e.textContent=t;let p=document.getElementById('svpill');if(!p){p=document.createElement('div');p.id='svpill';document.body.appendChild(p)}
+const bad=/Gagal/.test(t),wait=/Menyimpan/.test(t),ok=/Tersinkron/.test(t);if(!bad&&!wait&&!ok){p.style.display='none';return}
+p.style.display='block';p.className=bad?'bad':wait?'wait':'ok';p.textContent=bad?'\u26a0 DATA BELUM TERSIMPAN. '+(SERR?'Penyebab: '+SERR+'. ':'')+'Jangan tutup halaman ini, sedang mencoba lagi.':wait?'Menyimpan\u2026':'\u2713 Tersimpan';
+clearTimeout(p._t);if(ok)p._t=setTimeout(()=>{p.style.opacity='.0'},2500);else p.style.opacity='1';if(ok)p.style.opacity='1'};
 const norm=s=>JSON.stringify(s,(k,v)=>k==='_u'||k==='src'||k==='_saldo'?undefined:v);
 const save=()=>{if(!SBROLE)return;SDIRTY=true;clearTimeout(STMR);setSync('Menyimpan…');STMR=setTimeout(flush,500)};
 async function clientSync(){const rows=toRows(S);for(const r of rows.timeline_items){const o=SNAP.timeline_items[r.id];if(o&&JSON.parse(o).done!==r.done){const {error}=await sb.rpc('client_tick',{p_item:r.id,p_done:r.done});if(error)throw new Error(error.message)}}SNAP=snapOf(rows)}
-async function flush(){if(SBUSY)return;SBUSY=true;try{while(SDIRTY){SDIRTY=false;if(SBROLE==='staff')SNAP=await syncDiff(sb,toRows(S),SNAP);else if(SBROLE==='crew')await crewSync();else await clientSync()}setSync('Tersinkron')}catch(e){console.error(e);SDIRTY=true;setSync('Gagal sinkron, mencoba lagi…');STMR=setTimeout(flush,8000)}SBUSY=false}
+async function flush(){if(SBUSY)return;SBUSY=true;try{while(SDIRTY){SDIRTY=false;if(SBROLE==='staff')SNAP=await syncDiff(sb,toRows(S),SNAP);else if(SBROLE==='crew')await crewSync();else await clientSync()}setSync('Tersinkron')}catch(e){console.error(e);SDIRTY=true;SERR=String(e&&e.message||e).slice(0,160);setSync('Gagal sinkron, mencoba lagi…');STMR=setTimeout(flush,8000)}SBUSY=false}
 window.addEventListener('beforeunload',e=>{if(SDIRTY||SBUSY){e.preventDefault();e.returnValue=''}});
 async function loadT(){if(SBROLE!=='crew')return loadAll(sb);return{clients:await fetchAll(sb,'v_crew_clients'),timeline_items:await fetchAll(sb,'timeline_items')}}
 let SNAPX={};
