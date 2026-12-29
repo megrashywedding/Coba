@@ -1027,16 +1027,26 @@ function asCtx(text){const tx=String(text).toLowerCase(),L=['DAFTAR CLIENT (id |
  return L.join('\n')}
 function asDesc(a){const c=S.clients.find(x=>x._u===a.client_id);if(!c)return null;const nm=`<b>${esc(c.name)}</b>`;
  if(a.jenis==='tugas_ubah'){const t=(c.tl||[])[a.tugas];if(!t)return null;const p=[];if(typeof a.selesai==='boolean')p.push(a.selesai?'tandai <b>selesai</b>':'tandai <b>belum selesai</b>');if(a.tanggal)p.push(`tanggal <s>${t.due?fd(t.due):'-'}</s> \u2192 <b>${fd(a.tanggal)}</b>`);if(a.catatan)p.push(`tambah catatan: \u201c${esc(a.catatan)}\u201d`);if(!p.length)return null;return `${nm}: tugas \u201c${esc(t.t)}\u201d \u2014 ${p.join('; ')}`}
- if(a.jenis==='tugas_baru'){if(!a.judul||!a.tanggal)return null;return `${nm}: <b>tugas baru</b> \u201c${esc(a.judul)}\u201d tanggal ${fd(a.tanggal)}${a.tahap&&STG[a.tahap-1]?' (tahap '+esc(STG[a.tahap-1])+')':''}`}
+ if(a.jenis==='tugas_baru'){if(!a.judul||!a.tanggal)return null;return `${nm}: <b>tugas baru</b> \u201c${esc(a.judul)}\u201d tanggal ${fd(a.tanggal)}${a.tahap&&STG[a.tahap-1]?' (tahap '+esc(STG[a.tahap-1])+')':''}${a.pic?' \u00b7 PIC: '+esc(a.pic):''}`}
  if(a.jenis==='termin_bayar'){const t=(c.terms||[])[a.termin];if(!t||typeof a.lunas!=='boolean')return null;return `${nm}: termin \u201c${esc(t.n)}\u201d (${rp(t.amt)}) \u2192 <b>${a.lunas?'lunas':'belum lunas'}</b>`}
  if(a.jenis==='termin_tanggal'){const t=(c.terms||[])[a.termin];if(!t||!a.tanggal)return null;return `${nm}: jatuh tempo termin \u201c${esc(t.n)}\u201d <s>${t.due?fd(t.due):'-'}</s> \u2192 <b>${fd(a.tanggal)}</b>`}
  if(a.jenis==='tagihan_baru'){const m=+a.jumlah;if(!a.vendor||!(m>0))return null;const dp=+a.dp>0?+a.dp:0;return `${nm}: <b>tagihan vendor baru</b> \u201c${esc(a.vendor)}\u201d${a.jenis_vendor?' ('+esc(a.jenis_vendor)+')':''} total <b>${rp(m)}</b>${dp?`, DP sudah dibayar <b>${rp(dp)}</b>`:''}`}
  if(a.jenis==='tagihan_bayar'){const b=((c.fin&&c.fin.bills)||[])[a.tagihan],m=+a.jumlah;if(!b||!(m>0))return null;return `${nm}: tagihan \u201c${esc(b.n)}\u201d \u2014 catat pembayaran <b>${esc(a.jenis_bayar||'Pembayaran')}</b> ${rp(m)} (sudah dibayar ${rp(bpd(b))} dari ${rp(b.amt)})`}
  return null}
-async function asRun(){const A=V.as||(V.as={});const tx=(A.text||'').trim();if(!tx){A.err='Isi dulu kalimatnya (ketik, atau tekan ikon mikrofon di keyboard).';render();return}
+const AS_MAX=4000000;
+const asB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(new Error('File tidak bisa dibaca'));r.readAsDataURL(f)});
+async function asPick(){const A=V.as||(V.as={}),el=$('#asf'),fs=[...(el&&el.files||[])];if(!fs.length)return;A.err='';A.fl=A.fl||[];
+ for(const f of fs){if(A.fl.length>=3){A.err='Maksimal 3 file sekali proses.';break}
+  const pdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name);let g=f;
+  if(!pdf){if(!/^image\//.test(f.type)){A.err='Hanya PDF dan foto/screenshot. File Word atau Excel: simpan dulu sebagai PDF.';continue}g=await shrinkImg(f)}
+  if(g.size>AS_MAX){A.err='File "'+f.name+'" terlalu besar (maks. sekitar 4 MB). Kecilkan atau pisahkan halamannya.';continue}
+  try{A.fl.push({name:f.name,media_type:pdf?'application/pdf':(g.type||'image/jpeg'),data:await asB64(g)})}catch(e){A.err=e.message}}
+ render()}
+async function asRun(){const A=V.as||(V.as={});const tx=(A.text||'').trim(),fl=A.fl||[];if(!tx&&!fl.length){A.err='Isi dulu kalimatnya (ketik, atau tekan ikon mikrofon di keyboard), atau pilih file.';render();return}
+ if(fl.length&&!tx){A.err='Tulis juga tugasnya, misalnya: "Ini quotation catering untuk Belva, masukkan ke tagihan vendor."';render();return}
  A.busy=1;A.err='';A.res=null;render();
  try{const d=new Date(),h=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getDay()];
-  const {data,error}=await sb.functions.invoke('asisten',{body:{text:tx,context:asCtx(tx),today:lt(),weekday:h}});
+  const {data,error}=await sb.functions.invoke('asisten',{body:{text:tx,context:asCtx(tx),today:lt(),weekday:h,files:fl}});
   if(error){let m=error.message||'Gagal';try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
   if(data&&data.error)throw new Error(data.error);
   const items=((data&&data.aksi)||[]).map(a=>({a,d:asDesc(a)})).filter(x=>x.d);
@@ -1046,16 +1056,17 @@ async function asRun(){const A=V.as||(V.as={});const tx=(A.text||'').trim();if(!
 function asApply(){const A=V.as;if(!A||!A.res)return;let n=0;
  A.res.items.forEach((x,k)=>{if(!A.res.chk[k])return;const a=x.a,c=S.clients.find(z=>z._u===a.client_id);if(!c)return;
   if(a.jenis==='tugas_ubah'){const t=c.tl[a.tugas];if(!t)return;if(typeof a.selesai==='boolean')t.done=a.selesai;if(a.tanggal)t.due=a.tanggal;if(a.catatan){t.note=(t.note?t.note+'\n':'')+a.catatan;t.na=lt()}n++}
-  else if(a.jenis==='tugas_baru'){const it={t:a.judul,due:a.tanggal,done:false,vis:true};if(a.tahap&&STG[a.tahap-1])it.p=STG[a.tahap-1];let pos=c.tl.length;if(it.p){for(let i=c.tl.length-1;i>=0;i--)if(c.tl[i].p===it.p){pos=i+1;break}}c.tl.splice(pos,0,it);n++}
+  else if(a.jenis==='tugas_baru'){const it={t:a.judul,due:a.tanggal,done:false,vis:true};if(a.pic)it.cat=a.pic;if(a.catatan_baru){it.note=a.catatan_baru;it.na=lt()}if(a.tahap&&STG[a.tahap-1])it.p=STG[a.tahap-1];let pos=c.tl.length;if(it.p){for(let i=c.tl.length-1;i>=0;i--)if(c.tl[i].p===it.p){pos=i+1;break}}c.tl.splice(pos,0,it);n++}
   else if(a.jenis==='termin_bayar'){c.terms[a.termin].paid=a.lunas;n++}
   else if(a.jenis==='tagihan_baru'){if(!c.fin)c.fin={bills:[]};if(!c.fin.bills)c.fin.bills=[];const b={n:a.vendor,j:a.jenis_vendor||'',waktu:now(),amt:+a.jumlah,paid:0,hist:[]};if(+a.dp>0)b.hist.push({jenis:'DP',date:lt(),amt:+a.dp,note:''});bsync(b);c.fin.bills.push(b);n++}
   else if(a.jenis==='tagihan_bayar'){const b=c.fin.bills[a.tagihan];if(!b)return;bhist(b).push({jenis:a.jenis_bayar||'Pembayaran',date:lt(),amt:+a.jumlah,note:''});bsync(b);n++}
   else if(a.jenis==='termin_tanggal'){c.terms[a.termin].due=a.tanggal;n++}});
  V.as={text:'',done:n};save();render();alert(n+' perubahan disimpan.')}
 function asUI(){const A=V.as||(V.as={}),R=A.res;
- return `<div class="card"><h3>Asisten</h3><p class="mute">Bicara atau ketik update, misalnya: \u201cBelva, fitting digeser ke Jumat depan, catatannya baju sudah dikecilkan.\u201d Tekan ikon mikrofon di keyboard iPad untuk bicara. Tidak ada yang tersimpan sebelum kamu menekan <b>Ya, simpan</b>.</p>
+ return `<div class="card"><h3>Asisten</h3><p class="mute">Bicara atau ketik update, misalnya: \u201cBelva, fitting digeser ke Jumat depan, catatannya baju sudah dikecilkan.\u201d Tekan ikon mikrofon di keyboard iPad untuk bicara. Kamu juga bisa melampirkan PDF atau foto (quotation, invoice, bukti transfer, daftar tugas). Tidak ada yang tersimpan sebelum kamu menekan <b>Ya, simpan</b>.</p>
  <textarea id="astx" rows="5" placeholder="Tekan di sini, lalu bicara atau ketik\u2026" oninput="V.as.text=this.value">${esc(A.text||'')}</textarea>
- <div style="margin-top:8px"><button onclick="asRun()" ${A.busy?'disabled':''}>${A.busy?'Memproses\u2026':'Proses'}</button> ${A.text?`<button class="o" onclick="V.as={};render()">Kosongkan</button>`:''}</div>
+ <div style="margin-top:10px"><label class="s o phbtn">+ Pilih file (PDF / foto)<input type="file" id="asf" accept="application/pdf,image/*" multiple style="display:none" onchange="asPick()"></label>${(A.fl||[]).map((f,k)=>`<span class="tag" style="margin-left:6px">${esc(f.name)} <b style="cursor:pointer" onclick="V.as.fl.splice(${k},1);render()">\u00d7</b></span>`).join('')}</div>
+ <div style="margin-top:8px"><button onclick="asRun()" ${A.busy?'disabled':''}>${A.busy?'Memproses\u2026':'Proses'}</button> ${A.text||(A.fl||[]).length?`<button class="o" onclick="V.as={};render()">Kosongkan</button>`:''}</div>
  ${A.err?`<p style="color:#b3261e;margin-top:10px">${esc(A.err)}</p>`:''}${A.done?`<p style="color:#1f6b3a;margin-top:10px">\u2713 ${A.done} perubahan sudah disimpan.</p>`:''}</div>
  ${R?`<div class="card"><h3>Pratinjau perubahan</h3>${R.pesan?`<p>${esc(R.pesan)}</p>`:''}${R.items.length?R.items.map((x,k)=>`<label class="row" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:auto;margin:3px 0 0" ${R.chk[k]?'checked':''} onchange="V.as.res.chk[${k}]=this.checked"><span>${x.d}</span></label>`).join(''):'<p class="mute">Tidak ada perubahan yang bisa diusulkan.</p>'}${R.dropped?`<p class="mute">${R.dropped} usulan dibuang karena datanya tidak cocok.</p>`:''}
  ${R.items.length?`<div style="margin-top:10px"><button onclick="cf('Simpan perubahan yang dicentang?',asApply,null,'Ya, simpan')">Simpan yang dicentang</button> <button class="o" onclick="V.as.res=null;render()">Batal</button></div>`:''}</div>`:''}`}
