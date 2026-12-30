@@ -1072,6 +1072,19 @@ function asUI(){const A=V.as||(V.as={}),R=A.res;
  ${R?`<div class="card"><h3>Pratinjau perubahan</h3>${R.pesan?`<p>${esc(R.pesan)}</p>`:''}${R.items.length?R.items.map((x,k)=>`<label class="row" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:auto;margin:3px 0 0" ${R.chk[k]?'checked':''} onchange="V.as.res.chk[${k}]=this.checked"><span>${x.d}</span></label>`).join(''):'<p class="mute">Tidak ada perubahan yang bisa diusulkan.</p>'}${R.dropped?`<p class="mute">${R.dropped} usulan dibuang karena datanya tidak cocok.</p>`:''}
  ${R.items.length?`<div style="margin-top:10px"><button onclick="cf('Simpan perubahan yang dicentang?',asApply,null,'Ya, simpan')">Simpan yang dicentang</button> <button class="o" onclick="V.as.res=null;render()">Batal</button></div>`:''}</div>`:''}`}
 
+
+/* ===== Perbaikan tombol pilih file (iPad/HP): semua kolom file dibuat tombol yang pasti bisa ditekan ===== */
+function fixFiles(){document.querySelectorAll('input[type=file]:not([data-fx])').forEach(i=>{i.dataset.fx='1';if(i.id==='asf')return;
+ const off='position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
+ const lb=i.parentElement&&i.parentElement.tagName==='LABEL'?i.parentElement:null;
+ if(lb){i.style.cssText=off;lb.addEventListener('click',e=>{if(e.target===i)return;e.preventDefault();i.click()});return}
+ const b=document.createElement('button');b.type='button';b.className='o';b.textContent='Pilih file';
+ const t=document.createElement('span');t.className='mute';t.style.cssText='margin-left:10px;font-size:13px';t.textContent='Belum ada file dipilih';
+ i.style.cssText=off;i.parentNode.insertBefore(b,i);i.parentNode.insertBefore(t,i);
+ b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();i.click()});
+ i.addEventListener('change',()=>{t.textContent=i.files.length>1?i.files.length+' file dipilih':(i.files[0]?i.files[0].name:'Belum ada file dipilih')})})}
+try{let _fxT=0;new MutationObserver(()=>{if(_fxT)return;_fxT=setTimeout(()=>{_fxT=0;fixFiles()},30)}).observe(document.body,{childList:true,subtree:true});fixFiles()}catch(e){}
+
 /* ===== Akun login client (dibuat admin lewat Edge Function) ===== */
 async function accCall(action,c,x){const {data,error}=await sb.functions.invoke('swift-responder',{body:Object.assign({action,client_id:c._u},x||{})});
  if(error){let m=error.message||'Gagal';try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}return{error:m}}
